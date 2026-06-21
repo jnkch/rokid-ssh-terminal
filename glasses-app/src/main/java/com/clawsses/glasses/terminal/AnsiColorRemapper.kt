@@ -14,26 +14,51 @@ class AnsiColorRemapper {
         var i = 0
         while (i < input.size) {
             val b = input[i]
-            if (b == 0x1B.toByte() && i + 1 < input.size && input[i + 1] == '['.code.toByte()) {
-                var j = i + 2
-                while (j < input.size && (input[j] < 0x40 || input[j] > 0x7E)) j++
-                if (j >= input.size) { buffer = input.copyOfRange(i, input.size); break }
-                if (input[j] == 'm'.code.toByte()) {
-                    val mapped = remapSgr(String(input, i + 2, j - i - 2, Charsets.US_ASCII))
-                    out.write(mapped)
-                } else {
-                    out.write(input, i, j - i + 1)
+            if (b != 0x1B.toByte()) { out.write(b.toInt()); i++; continue }
+
+            // Need at least one more byte to classify the sequence
+            if (i + 1 >= input.size) { buffer = input.copyOfRange(i, input.size); break }
+
+            when (input[i + 1]) {
+                '['.code.toByte() -> {
+                    // CSI: ESC [ <params> <final 0x40-0x7E>
+                    var j = i + 2
+                    while (j < input.size && (input[j] < 0x40 || input[j] > 0x7E)) j++
+                    if (j >= input.size) { buffer = input.copyOfRange(i, input.size); break }
+                    if (input[j] == 'm'.code.toByte()) {
+                        val mapped = remapSgr(String(input, i + 2, j - i - 2, Charsets.US_ASCII))
+                        out.write(mapped)
+                    } else {
+                        out.write(input, i, j - i + 1)
+                    }
+                    i = j + 1
                 }
-                i = j + 1
-            } else {
-                out.write(b.toInt()); i++
+                ']'.code.toByte(), 'P'.code.toByte(), '_'.code.toByte(),
+                '^'.code.toByte(), 'X'.code.toByte() -> {
+                    // OSC/DCS/APC/PM/SOS: strip entirely; terminated by BEL or ESC \
+                    var j = i + 2
+                    var found = false
+                    while (j < input.size) {
+                        when {
+                            input[j] == 0x07.toByte() -> { j++; found = true; break }
+                            input[j] == 0x1B.toByte() && j + 1 < input.size && input[j + 1] == '\\'.code.toByte() -> { j += 2; found = true; break }
+                            else -> j++
+                        }
+                    }
+                    if (!found) { buffer = input.copyOfRange(i, input.size); break }
+                    i = j
+                }
+                else -> {
+                    // Single-char escape (ESC M, ESC 7, ESC c, etc.) — pass through
+                    out.write(0x1B); out.write(input[i + 1].toInt()); i += 2
+                }
             }
         }
         return out.toByteArray()
     }
 
     private fun remapSgr(params: String): ByteArray {
-        if (params.isEmpty()) return "[0m".toByteArray()
+        if (params.isEmpty()) return "[0m".toByteArray()
         val codes = params.split(";").map { it.toIntOrNull() ?: 0 }
         val out = mutableListOf<String>()
         var i = 0
@@ -58,7 +83,7 @@ class AnsiColorRemapper {
             }
         }
         if (out.isEmpty()) return ByteArray(0)
-        return "[${out.joinToString(";")}m".toByteArray()
+        return "[${out.joinToString(";")}m".toByteArray()
     }
 
     companion object {

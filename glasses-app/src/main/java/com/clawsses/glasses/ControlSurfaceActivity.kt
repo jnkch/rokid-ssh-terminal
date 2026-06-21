@@ -109,6 +109,11 @@ private fun ControlSurfaceScreen(
         passphrase = passphrase
     )
 
+    // Re-focus outer Box when settings panel closes so keyboard nav works again
+    LaunchedEffect(showSettings) {
+        if (!showSettings) focusRequester.requestFocus()
+    }
+
     fun activate(action: SurfaceAction) {
         when (action) {
             SurfaceAction.TERMINAL -> {
@@ -116,10 +121,7 @@ private fun ControlSurfaceScreen(
                 openTerminal()
             }
             SurfaceAction.LOCAL_SHELL -> openLocalShell()
-            SurfaceAction.SETTINGS -> {
-                if (showSettings) settingsStore.saveConfig(currentConfig())
-                showSettings = !showSettings
-            }
+            SurfaceAction.SETTINGS -> showSettings = !showSettings
         }
     }
 
@@ -131,15 +133,20 @@ private fun ControlSurfaceScreen(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionRight -> { selectedIndex = (selectedIndex + 1).coerceAtMost(actions.lastIndex); true }
-                    Key.DirectionLeft  -> { selectedIndex = (selectedIndex - 1).coerceAtLeast(0); true }
-                    Key.Enter, Key.NumPadEnter -> { activate(actions[selectedIndex]); true }
-                    Key.Escape -> {
-                        if (showSettings) { settingsStore.saveConfig(currentConfig()); showSettings = false; true }
-                        else false
+                if (showSettings) {
+                    // Settings open: only intercept Escape (save + close); let text fields
+                    // receive arrows, Enter, and regular characters unmodified.
+                    when (event.key) {
+                        Key.Escape -> { settingsStore.saveConfig(currentConfig()); showSettings = false; true }
+                        else -> false
                     }
-                    else -> false
+                } else {
+                    when (event.key) {
+                        Key.DirectionRight -> { selectedIndex = (selectedIndex + 1).coerceAtMost(actions.lastIndex); true }
+                        Key.DirectionLeft  -> { selectedIndex = (selectedIndex - 1).coerceAtLeast(0); true }
+                        Key.Enter, Key.NumPadEnter -> { activate(actions[selectedIndex]); true }
+                        else -> false
+                    }
                 }
             }
     ) {
@@ -167,6 +174,7 @@ private fun ControlSurfaceScreen(
 
 @Composable
 private fun StatusHeader(config: SshConfig) {
+    val notConfigured = config.host.isBlank() || config.username.isBlank()
     Surface(
         color = Color.Black,
         shape = RoundedCornerShape(10.dp),
@@ -176,13 +184,14 @@ private fun StatusHeader(config: SshConfig) {
             Text("ROKID TERMINAL", color = Color(0xFF00FF00), fontFamily = FontFamily.Monospace, fontSize = 20.sp)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (config.host.isBlank()) "No SSH host configured" else "${config.username}@${config.host}:${config.port}",
-                color = Color(0xFFB8FFB8),
+                text = if (notConfigured) "⚠ No SSH host configured — open Settings to configure"
+                       else "${config.username}@${config.host}:${config.port}",
+                color = if (notConfigured) Color(0xFFFF8888) else Color(0xFFB8FFB8),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp
             )
             Text(
-                "Arrows select  Enter activates  Esc closes settings",
+                "← → select   Enter activate   Esc save+close settings",
                 color = Color(0xFF88CC88), fontFamily = FontFamily.Monospace, fontSize = 10.sp
             )
         }

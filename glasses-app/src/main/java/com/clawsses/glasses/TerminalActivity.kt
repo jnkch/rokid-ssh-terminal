@@ -69,7 +69,6 @@ private fun TerminalScreen(
     goBack: () -> Unit
 ) {
     val connectionState by controller.connectionState.collectAsState()
-    val statusText by controller.statusText.collectAsState()
     val settingsStore = GlassesApp.instance.settingsStore
     var fontSize by rememberSaveable { mutableFloatStateOf(settingsStore.loadFontSize()) }
 
@@ -92,18 +91,6 @@ private fun TerminalScreen(
                 }
             }
     ) {
-        Text(
-            text = "font:${fontSize.toInt()}  $statusText",
-            color = when (connectionState) {
-                is ConnectionState.Error -> Color(0xFFFF6666)
-                else -> Color(0xFF00FF00)
-            },
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
         Surface(
             color = Color.Black,
             modifier = Modifier.weight(1f).fillMaxWidth()
