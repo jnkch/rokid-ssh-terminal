@@ -21,9 +21,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -71,9 +73,13 @@ private fun TerminalScreen(
     val connectionState by controller.connectionState.collectAsState()
     val settingsStore = GlassesApp.instance.settingsStore
     var fontSize by rememberSaveable { mutableFloatStateOf(settingsStore.loadFontSize()) }
+    val terminalFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(fontSize) { settingsStore.saveFontSize(fontSize) }
     LaunchedEffect(Unit) { controller.connect() }
+    LaunchedEffect(connectionState) {
+        if (connectionState is ConnectionState.Connected) terminalFocusRequester.requestFocus()
+    }
     DisposableEffect(Unit) { onDispose { controller.close() } }
     BackHandler(onBack = goBack)
 
@@ -107,6 +113,7 @@ private fun TerminalScreen(
                     foregroundColor = Color.White,
                     keyboardEnabled = connectionState is ConnectionState.Connected,
                     showSoftKeyboard = false,
+                    focusRequester = terminalFocusRequester,
                     onTerminalTap = {},
                     forcedSize = null
                 )

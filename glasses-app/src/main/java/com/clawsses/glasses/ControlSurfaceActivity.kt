@@ -244,6 +244,9 @@ private fun SettingsPanel(
     onUsernameChange: (String) -> Unit, onPasswordChange: (String) -> Unit,
     onPrivateKeyChange: (String) -> Unit, onPassphraseChange: (String) -> Unit
 ) {
+    val hostFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { hostFocusRequester.requestFocus() }
+
     Surface(
         color = Color.Black,
         shape = RoundedCornerShape(12.dp),
@@ -251,7 +254,7 @@ private fun SettingsPanel(
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("SETTINGS", color = Color(0xFF00FF00), fontFamily = FontFamily.Monospace, fontSize = 16.sp)
-            SettingsField(host, onHostChange, "Host")
+            SettingsField(host, onHostChange, "Host", focusRequester = hostFocusRequester)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsField(port, onPortChange, "Port", modifier = Modifier.weight(0.4f))
                 SettingsField(username, onUsernameChange, "User", modifier = Modifier.weight(0.6f))
@@ -260,7 +263,7 @@ private fun SettingsPanel(
             SettingsField(passphrase, onPassphraseChange, "Key Passphrase")
             SettingsField(privateKey, onPrivateKeyChange, "Private Key", singleLine = false)
             Text(
-                "Select Settings again or press Esc to save and close.",
+                "Tab between fields   Esc to save and close",
                 color = Color(0xFF88CC88), fontFamily = FontFamily.Monospace, fontSize = 10.sp
             )
         }
@@ -270,14 +273,17 @@ private fun SettingsPanel(
 @Composable
 private fun SettingsField(
     value: String, onValueChange: (String) -> Unit, label: String,
-    modifier: Modifier = Modifier, singleLine: Boolean = true
+    modifier: Modifier = Modifier, singleLine: Boolean = true,
+    focusRequester: FocusRequester? = null
 ) {
     OutlinedTextField(
         value = value, onValueChange = onValueChange,
         label = { Text(label, color = Color(0xFF88CC88)) },
         minLines = if (singleLine) 1 else 4,
         maxLines = if (singleLine) 1 else 8,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().let {
+            if (focusRequester != null) it.focusRequester(focusRequester) else it
+        },
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Color(0xFF00FF00),
             unfocusedBorderColor = Color(0xFF226622),
